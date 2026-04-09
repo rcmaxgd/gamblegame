@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<title>Spin Wiel</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    background: #111;
+    color: white;
+}
+
+#topbar {
+    margin: 20px;
+}
+
+button {
+    padding: 10px 20px;
+    margin: 5px;
+    font-size: 16px;
+    cursor: pointer;
+    border-radius: 8px;
+    border: none;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#coins {
+    font-size: 20px;
+    margin-top: 10px;
+}
+
+#timer {
+    font-size: 14px;
+    margin-bottom: 5px;
+    color: #ccc;
+}
+
+#wheel-container {
+    position: relative;
+    width: 320px;
+    margin: 40px auto;
+}
+
+#wheel {
+    width: 300px;
+    height: 300px;
+    border-radius: 50%;
+    border: 6px solid black;
+    position: relative;
+    overflow: hidden;
+    background: white;
+    transition: transform 4s cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+/* slices */
+.slice {
+    position: absolute;
+    width: 50%;
+    height: 50%;
+    top: 50%;
+    left: 50%;
+    transform-origin: 0% 0%;
+    border-left: 2px solid black;
+}
+
+/* label */
+.slice span {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: rotate(90deg) translate(-50%, -50%);
+    transform-origin: center;
+    font-size: 14px;
+    font-weight: bold;
+    color: black;
+}
+
+/* pointer */
+#pointer {
+    position: absolute;
+    top: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 15px solid transparent;
+    border-right: 15px solid transparent;
+    border-bottom: 30px solid red;
+    z-index: 10;
+}
+</style>
+</head>
+
+<body>
+
+<div id="topbar">
+    <div id="timer">Gratis munt beschikbaar!</div>
+    <button id="coinBtn" onclick="addCoin()">Gratis munt</button>
+    <button onclick="spin()">Draai</button>
+    <div id="coins">Munten: 0</div>
+</div>
+
+<div id="wheel-container">
+    <div id="pointer"></div>
+    <div id="wheel"></div>
+</div>
+
+<script>
+const rewards = [
+    { value: 3, chance: 10 },
+    { value: 2.5, chance: 15 },
+    { value: 2, chance: 20 },
+    { value: 1.5, chance: 20 },
+    { value: 0.9, chance: 20 },
+    { value: 0.5, chance: 14 },
+    { value: 10, chance: 1 }
+];
+
+let coins = localStorage.getItem("coins") ? parseInt(localStorage.getItem("coins")) : 0;
+let spinning = false;
+
+let cooldown = 10;
+let currentTime = 0;
+
+const coinBtn = document.getElementById("coinBtn");
+const timerText = document.getElementById("timer");
+const wheel = document.getElementById("wheel");
+
+// slices maken
+const sliceAngle = 360 / rewards.length;
+const skewAngle = 90 - sliceAngle;
+
+rewards.forEach((reward, i) => {
+    const slice = document.createElement("div");
+    slice.className = "slice";
+
+    slice.style.transform = `rotate(${i * sliceAngle}deg) skewY(-${skewAngle}deg)`;
+
+    // random kleur (optioneel)
+    slice.style.background = `hsl(${i * 50}, 70%, 60%)`;
+
+    const label = document.createElement("span");
+    label.innerText = reward.value + "x";
+
+    slice.appendChild(label);
+    wheel.appendChild(slice);
+});
+
+function updateCoins() {
+    document.getElementById("coins").innerText = "Munten: " + coins;
+    localStorage.setItem("coins", coins);
+}
+
+function addCoin() {
+    if (currentTime > 0) return;
+
+    coins += 1;
+    updateCoins();
+    startCooldown();
+}
+
+function startCooldown() {
+    currentTime = cooldown;
+    coinBtn.disabled = true;
+
+    let interval = setInterval(() => {
+        currentTime--;
+
+        if (currentTime > 0) {
+            timerText.innerText = "Volgende munt in: " + currentTime + "s";
+        } else {
+            timerText.innerText = "Gratis munt beschikbaar!";
+            coinBtn.disabled = false;
+            clearInterval(interval);
+        }
+    }, 1000);
+}
+
+function getRewardIndex() {
+    let rand = Math.random() * 100;
+    let sum = 0;
+
+    for (let i = 0; i < rewards.length; i++) {
+        sum += rewards[i].chance;
+        if (rand < sum) return i;
+    }
+}
+
+function spin() {
+    if (spinning || coins <= 0) return;
+
+    spinning = true;
+
+    let index = getRewardIndex();
+
+    let degreesPerSlice = 360 / rewards.length;
+
+    // midden van slice
+    let targetAngle = (index * degreesPerSlice) + (degreesPerSlice / 2);
+
+    // corrigeren voor pointer boven
+    let finalAngle = 360 - targetAngle;
+
+    let spins = 5;
+    let totalRotation = (spins * 360) + finalAngle;
+
+    wheel.style.transform = `rotate(${totalRotation}deg)`;
+
+    setTimeout(() => {
+        let multiplier = rewards[index].value;
+        coins = Math.floor(coins * multiplier);
+        updateCoins();
+        spinning = false;
+
+        alert("Je kreeg: " + multiplier + "x!");
+    }, 4000);
+}
+
+// init
+updateCoins();
+</script>
+
+</body>
+</html>
